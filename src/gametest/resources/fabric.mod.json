@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "skylyrics-gametest",
+  "version": "1.0.0",
+  "name": "Sky Lyrics in-game test",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["org.jackeyy.skylyrics.gametest.SkyLyricsGameTest"]
+  },
+  "depends": { "skylyrics": "*", "fabric-client-gametest-api-v1": "*" }
+}

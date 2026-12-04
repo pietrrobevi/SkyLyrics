@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "skylyrics",
+  "version": "${version}",
+  "name": "Sky Lyrics",
+  "description": "Shows song lyrics floating in the sky, in time with your own music, free Creative Commons music, LRCLIB lyrics or whatever Spotify is playing. Client-side only: works on any server.",
+  "authors": ["7r3nnie (on discord)"],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/skylyrics"
+  },
+  "license": "MIT",
+  "icon": "assets/skylyrics/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["org.jackeyy.skylyrics.client.SkyLyricsClient"]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_min_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "custom": {
+    "modmenu": { "badges": ["client"] }
+  }
+}

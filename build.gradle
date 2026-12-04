@@ -1,0 +1,131 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+    id 'java'
+}
+
+version = project.mod_version
+group = project.maven_group
+base { archivesName = project.archives_base_name }
+
+def withMp3 = (project.findProperty('with_mp3') ?: 'true').toString().toBoolean()
+
+repositories {
+    mavenCentral()
+    // Only used with -Pcompat=true (see below)
+    exclusiveContent {
+        forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+// ./gradlew runClientGameTest -Pcompat=true runs the in-game test together with common performance mods.
+// Test-only: none of these go into the Sky Lyrics jar.
+def compat = (project.findProperty('compat') ?: 'false').toString()
+
+// In-game tests: ./gradlew runClientGameTest starts the real client, makes a test world and takes screenshots.
+// They live in src/gametest and never go into the mod jar.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'skylyrics-gametest'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
+
+configurations { compatMods { transitive = false }; compatShaders { transitive = false } }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    // Sodium Extra needs Fabric Loader 0.20.1+, so the compat test run uses it; the mod itself still works from 0.17.0
+    modImplementation "net.fabricmc:fabric-loader:${compat != 'false' ? '0.20.1' : project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // JLayer (LGPL 2.1) for MP3. Always on the compile classpath; only bundled when with_mp3=true.
+    compileOnly 'javazoom:jlayer:1.0.1'
+    testImplementation 'javazoom:jlayer:1.0.1'
+    if (withMp3) {
+        include 'javazoom:jlayer:1.0.1'
+        localRuntime 'javazoom:jlayer:1.0.1'
+    }
+
+    if (compat != 'false') {
+        // exact Modrinth version ids (version numbers are reused across Minecraft versions), all for 1.21.11
+        def mods = [
+            'sodium'         : 'UzQrEoZh', // 0.8.15-beta.2
+            'lithium'        : 'Ow7wA0kG', // 0.21.4
+            'ferrite-core'   : 'Ii0gP3D8', // 8.2.0
+            'immediatelyfast': '4EwhsTu7', // 1.14.3
+            'entityculling'  : 'bTu42fvx', // 1.12.2
+            'moreculling'    : 'wOzykoLV', // 1.6.2
+            'cloth-config'   : 'xuX40TN5', // 21.11.153 (needed by MoreCulling)
+            'dynamic-fps'    : 'Fab7e5Th', // 3.11.6
+            'sodium-extra'   : 'qDREBpNl', // 0.9.6-beta.2
+            'c2me-fabric'    : 'j1RWyU0M', // 0.4.0-alpha.0.28
+        ]
+        if (compat == 'iris' || compat == 'all' || compat == 'shaders') mods['iris'] = 'ka9PDlsN' // 1.10.8
+        // -Pcompat=shaders: Iris with a shader pack switched on (Complementary Reimagined r5.10)
+        if (compat == 'shaders') compatShaders 'maven.modrinth:complementary-reimagined:RKfUB9VC@zip'
+        // the real release jars go into the test game's mods folder, like a player installs them
+        mods.each { id, ver -> compatMods "maven.modrinth:${id}:${ver}" }
+    }
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Fills (or empties, without -Pcompat) the mods folder of the in-game test
+tasks.register('syncCompatMods', Sync) {
+    from configurations.compatMods
+    into layout.buildDirectory.dir('run/clientGameTest/mods')
+    mustRunAfter tasks.matching { it.name == 'deleteGameTestRunDir' }
+    doLast {
+        // strictest EntityCulling setting: also cull display entities (off by default in EntityCulling)
+        def cfgDir = layout.buildDirectory.dir('run/clientGameTest/config').get().asFile
+        if (compat != 'false') {
+            cfgDir.mkdirs()
+            new File(cfgDir, 'entityculling.json').text = '{"configVersion":9,"forceDisplayCulling":true}'
+        }
+        def packs = layout.buildDirectory.dir('run/clientGameTest/shaderpacks').get().asFile
+        if (compat == 'shaders') {
+            packs.mkdirs()
+            configurations.compatShaders.files.each { f -> java.nio.file.Files.copy(f.toPath(), new File(packs, f.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                new File(cfgDir, 'iris.properties').text = "enableShaders=true" + System.lineSeparator() + "shaderPack=${f.name}" + System.lineSeparator() }
+        }
+    }
+}
+tasks.matching { it.name == 'runClientGameTest' }.configureEach { dependsOn 'syncCompatMods' }
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'loader_min_version', project.loader_min_version
+    inputs.property 'minecraft_version', project.minecraft_version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version, 'loader_min_version': project.loader_min_version,
+               'minecraft_version': project.minecraft_version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'failed'; exceptionFormat 'full'; showStandardStreams = false }
+}
+
+jar {
+    from('LICENSE') { rename { "${it}_skylyrics" } }
+    from('THIRD_PARTY_LICENSES.md')
+}

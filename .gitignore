@@ -1,0 +1,20 @@
+# Gradle / build output
+.gradle/
+build/
+run/
+dist/
+out/
+*.class
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Large media and local backups (videos are uploaded to GitHub separately)
+docs/video/
+docs/README-original-backup.md
+
+# OS
+Thumbs.db
+.DS_Store
