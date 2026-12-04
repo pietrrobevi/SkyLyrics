@@ -12,8 +12,10 @@
 ![Spotify](https://img.shields.io/badge/Spotify-Free%20%26%20Premium-1DB954?style=flat-square&logo=spotify&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)
 
-<!-- SHOWCASE VIDEO: drag docs/video/skylyrics-teaser.mp4 into the GitHub editor here; it turns into a playable video link -->
-SHOWCASE_VIDEO_HERE
+<img src="docs/showcase.gif" width="720" alt="Sky Lyrics showcase: lyrics floating over a Minecraft landscape at night">
+
+<!-- Showcase video with sound: drag skylyrics-teaser.mp4 onto the line below in GitHub's editor -->
+
 
 </div>
 
